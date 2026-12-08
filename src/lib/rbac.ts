@@ -20,6 +20,11 @@ export const ALL_MENUS: MenuItem[] = [
     roles: ["ADMIN", "AHLI_GIZI", "BIDAN", "KADER", "KEPALA_PUSKESMAS", "DINKES"],
   },
   {
+    name: "Data Pasien & Balita",
+    href: "/dashboard/pasien",
+    roles: ["ADMIN", "AHLI_GIZI", "BIDAN", "KADER"],
+  },
+  {
     name: "Skrining Gizi WHO",
     href: "/dashboard/skrining",
     roles: ["ADMIN", "AHLI_GIZI", "BIDAN", "KADER"],
@@ -70,11 +75,3 @@ export const ALL_MENUS: MenuItem[] = [
     roles: ["ADMIN"],
   },
 ];
-
-export function canAccessPath(role: string, pathname: string): boolean {
-  if (role === "ADMIN") return true;
-  if (pathname === "/dashboard") return true;
-  const matched = ALL_MENUS.find((m) => pathname.startsWith(m.href) && m.href !== "/dashboard");
-  if (!matched) return false;
-  return matched.roles.includes(role as UserRole);
-}
