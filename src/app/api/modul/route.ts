@@ -6,27 +6,53 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const tipe = searchParams.get("tipe");
 
-  if (tipe === "bumil") {
-    const res = await db.execute("SELECT * FROM monitoring_bumil ORDER BY tanggal_periksa DESC");
-    return NextResponse.json({ rows: res.rows });
+  try {
+    if (tipe === "bumil") {
+      const res = await db.execute("SELECT * FROM monitoring_bumil ORDER BY tanggal_periksa DESC");
+      return NextResponse.json({ rows: res.rows });
+    }
+    if (tipe === "remaja") {
+      const res = await db.execute("SELECT * FROM monitoring_remaja ORDER BY tanggal_periksa DESC");
+      return NextResponse.json({ rows: res.rows });
+    }
+    if (tipe === "ncp") {
+      const res = await db.execute("SELECT * FROM rekam_medis_gizi ORDER BY created_at DESC");
+      return NextResponse.json({ rows: res.rows });
+    }
+    if (tipe === "antrian") {
+      const res = await db.execute("SELECT * FROM antrian_gizi ORDER BY created_at DESC");
+      return NextResponse.json({ rows: res.rows });
+    }
+    if (tipe === "edukasi") {
+      const res = await db.execute("SELECT * FROM edukasi_materi ORDER BY created_at DESC");
+      return NextResponse.json({ rows: res.rows });
+    }
+    if (tipe === "rekap_semua") {
+      const balita = await db.execute(`
+        SELECT b.nik_balita as nik, b.nama_balita as nama, 'BALITA' as kategori, b.desa_kelurahan as wilayah, b.posyandu as unit,
+               s.tanggal_ukur as tanggal, s.status_bb_tb as status_utama, s.status_tb_u as status_sekunder
+        FROM balita b
+        LEFT JOIN skrining_gizi s ON s.id = (SELECT id FROM skrining_gizi WHERE balita_id = b.id ORDER BY tanggal_ukur DESC LIMIT 1)
+      `);
+      const bumil = await db.execute(`
+        SELECT nik_bumil as nik, nama_bumil as nama, 'IBU_HAMIL' as kategori, desa_kelurahan as wilayah, 'Poli KIA' as unit,
+               tanggal_periksa as tanggal, status_kek as status_utama, status_anemia as status_sekunder
+        FROM monitoring_bumil
+      `);
+      const remaja = await db.execute(`
+        SELECT nik_remaja as nik, nama_remaja as nama, 'REMAJA' as kategori, '-' as wilayah, sekolah as unit,
+               tanggal_periksa as tanggal, ('IMT: ' || imt) as status_utama, ('Hb: ' || kadar_hb) as status_sekunder
+        FROM monitoring_remaja
+      `);
+      return NextResponse.json({
+        rows: [...balita.rows, ...bumil.rows, ...remaja.rows],
+      });
+    }
+    return NextResponse.json({ rows: [] });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
-  if (tipe === "remaja") {
-    const res = await db.execute("SELECT * FROM monitoring_remaja ORDER BY tanggal_periksa DESC");
-    return NextResponse.json({ rows: res.rows });
-  }
-  if (tipe === "ncp") {
-    const res = await db.execute("SELECT * FROM rekam_medis_gizi ORDER BY created_at DESC");
-    return NextResponse.json({ rows: res.rows });
-  }
-  if (tipe === "antrian") {
-    const res = await db.execute("SELECT * FROM antrian_gizi ORDER BY created_at DESC");
-    return NextResponse.json({ rows: res.rows });
-  }
-  if (tipe === "edukasi") {
-    const res = await db.execute("SELECT * FROM edukasi_materi ORDER BY created_at DESC");
-    return NextResponse.json({ rows: res.rows });
-  }
-  return NextResponse.json({ rows: [] });
 }
 
 export async function POST(req: Request) {
@@ -80,10 +106,18 @@ export async function POST(req: Request) {
     }
 
     if (body.tipe === "edukasi") {
+      // Pastikan URL eksternal selalu diawali https:// agar tidak menjadi 404 relatif
+      let cleanUrl = String(body.file_url || "").trim();
+      if (cleanUrl && !cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://") && !cleanUrl.startsWith("data:image")) {
+        cleanUrl = "https://" + cleanUrl;
+      }
+      // Jika ada gambar terkompresi yang diupload, simpan langsung pada file_url jika link kosong
+      const finalMedia = body.gambar_kompres || cleanUrl;
+
       await db.execute({
         sql: `INSERT INTO edukasi_materi (id, judul, kategori, tipe_media, file_url, deskripsi)
               VALUES (?, ?, ?, ?, ?, ?)`,
-        args: [id, body.judul, body.kategori, body.tipe_media, body.file_url, body.deskripsi],
+        args: [id, body.judul, body.kategori, body.tipe_media, finalMedia, body.deskripsi],
       });
       return NextResponse.json({ success: true });
     }
