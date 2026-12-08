@@ -1,96 +1,68 @@
-import { NextResponse } from "next/server";
-import { db } from "@/lib/turso";
-import crypto from "crypto";
+"use client";
+import { useState, useEffect } from "react";
 
-export async function GET() {
-  try {
-    const res = await db.execute(`
-      SELECT 
-        b.*,
-        (SELECT status_bb_u FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_bb_u,
-        (SELECT status_tb_u FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_tb_u,
-        (SELECT status_bb_tb FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_bb_tb,
-        (SELECT berat_badan FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_bb,
-        (SELECT tinggi_badan FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_tb,
-        (SELECT tanggal_ukur FROM skrining_gizi s WHERE s.balita_id = b.id ORDER BY s.tanggal_ukur DESC LIMIT 1) as last_ukur
-      FROM balita b
-      ORDER BY b.created_at DESC
-    `);
-    return NextResponse.json({ rows: res.rows });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+export default function EdukasiKelasPage() {
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [form, setForm] = useState({
+    judul: "",
+    kategori: "MPASI",
+    tipe_media: "POSTER",
+    file_url: "",
+    deskripsi: "",
+  });
+
+  async function load() {
+    const res = await fetch("/api/modul?tipe=edukasi");
+    if (res.ok) setRows((await res.json()).rows || []);
   }
-}
+  useEffect(() => { load(); }, []);
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const id = crypto.randomUUID();
-    await db.execute({
-      sql: `INSERT INTO balita 
-      (id, nik_balita, nama_balita, jenis_kelamin, tanggal_lahir, nama_ibu, nik_ibu, no_wa_ibu, alamat, desa_kelurahan, posyandu)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        id,
-        String(body.nik_balita).trim(),
-        String(body.nama_balita).trim(),
-        body.jenis_kelamin === "P" ? "P" : "L",
-        body.tanggal_lahir,
-        body.nama_ibu,
-        body.nik_ibu,
-        body.no_wa_ibu,
-        body.alamat || "-",
-        body.desa_kelurahan,
-        body.posyandu,
-      ],
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/modul", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipe: "edukasi", ...form }),
     });
-    return NextResponse.json({ success: true, id });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: `Gagal menambah balita: ${msg}` }, { status: 500 });
+    setForm({ judul: "", kategori: "MPASI", tipe_media: "POSTER", file_url: "", deskripsi: "" });
+    load();
   }
-}
 
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    await db.execute({
-      sql: `UPDATE balita SET 
-        nik_balita = ?, nama_balita = ?, jenis_kelamin = ?, tanggal_lahir = ?,
-        nama_ibu = ?, nik_ibu = ?, no_wa_ibu = ?, alamat = ?, desa_kelurahan = ?, posyandu = ?
-      WHERE id = ?`,
-      args: [
-        String(body.nik_balita).trim(),
-        String(body.nama_balita).trim(),
-        body.jenis_kelamin === "P" ? "P" : "L",
-        body.tanggal_lahir,
-        body.nama_ibu,
-        body.nik_ibu,
-        body.no_wa_ibu,
-        body.alamat || "-",
-        body.desa_kelurahan,
-        body.posyandu,
-        body.id,
-      ],
-    });
-    return NextResponse.json({ success: true });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: `Gagal memperbarui data: ${msg}` }, { status: 500 });
-  }
-}
-
-export async function DELETE(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "ID wajib diisi" }, { status: 400 });
-
-    await db.execute({ sql: "DELETE FROM balita WHERE id = ?", args: [id] });
-    return NextResponse.json({ success: true });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: `Gagal menghapus data: ${msg}` }, { status: 500 });
-  }
+  return (
+    <div className="space-y-6">
+      <h2 className="text-2xl font-bold text-slate-800">Edukasi Gizi Digital &amp; Kelas Gizi Online</h2>
+      <form onSubmit={submit} className="bg-white p-5 rounded-xl border grid md:grid-cols-2 gap-3 text-sm">
+        <input required placeholder="Judul Materi / Resep PMT" value={form.judul} onChange={(e) => setForm({ ...form, judul: e.target.value })} className="p-2 border rounded" />
+        <select value={form.kategori} onChange={(e) => setForm({ ...form, kategori: e.target.value })} className="p-2 border rounded">
+          <option value="MPASI">MPASI</option>
+          <option value="ASI_EKSKLUSIF">ASI Eksklusif</option>
+          <option value="STUNTING">Stunting</option>
+          <option value="ANEMIA">Anemia</option>
+          <option value="KEK">Ibu Hamil KEK</option>
+          <option value="RESEP_PMT">Resep PMT Lokal</option>
+        </select>
+        <select value={form.tipe_media} onChange={(e) => setForm({ ...form, tipe_media: e.target.value })} className="p-2 border rounded">
+          <option value="POSTER">Poster / Infografis</option>
+          <option value="VIDEO">Video Edukasi</option>
+          <option value="EBOOK">E-Book / Leaflet</option>
+          <option value="KELAS">Modul Kelas Online</option>
+        </select>
+        <input required placeholder="Link URL Materi (YouTube / Google Drive / R2)" value={form.file_url} onChange={(e) => setForm({ ...form, file_url: e.target.value })} className="p-2 border rounded" />
+        <input placeholder="Ringkasan Materi" value={form.deskripsi} onChange={(e) => setForm({ ...form, deskripsi: e.target.value })} className="p-2 border rounded md:col-span-2" />
+        <button type="submit" className="md:col-span-2 bg-emerald-600 text-white font-semibold rounded p-2">Publikasikan Materi Edukasi</button>
+      </form>
+      <div className="grid md:grid-cols-3 gap-4">
+        {rows.map((r, i) => (
+          <div key={i} className="bg-white p-4 rounded-xl border space-y-2">
+            <span className="text-[11px] font-bold px-2 py-0.5 bg-teal-100 text-teal-800 rounded">{String(r.kategori)} • {String(r.tipe_media)}</span>
+            <h3 className="font-bold text-slate-800">{String(r.judul)}</h3>
+            <p className="text-xs text-slate-500">{String(r.deskripsi)}</p>
+            <a href={String(r.file_url)} target="_blank" rel="noreferrer" className="inline-block text-xs font-semibold text-emerald-600 hover:underline">
+              Buka Materi →
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
