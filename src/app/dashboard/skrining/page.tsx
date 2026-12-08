@@ -1,19 +1,60 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+interface BalitaOption {
+  id: string;
+  nik_balita: string;
+  nama_balita: string;
+  jenis_kelamin: string;
+  tanggal_lahir: string;
+  posyandu: string;
+}
 
 export default function SkriningPage() {
+  const [balitaList, setBalitaList] = useState<BalitaOption[]>([]);
   const [form, setForm] = useState({
-    balita_id: "blt-1",
-    nama: "Aisyah Putri",
+    balita_id: "",
+    nama: "",
     jenis_kelamin: "P",
-    umur_bulan: 18,
+    umur_bulan: 12,
     berat_badan: 8.5,
     tinggi_badan: 74.5,
-    lila: 12.8,
+    lila: 13.0,
     dapat_vit_a: true,
   });
-  const [hasil, setHasil] = useState<any>(null);
-  const [aiSaran, setAiSaran] = useState("");
+  const [hasil, setHasil] = useState<Record<string, string | number> | null>(null);
+  const [savedMsg, setSavedMsg] = useState("");
+
+  useEffect(() => {
+    fetch("/api/balita")
+      .then((r) => r.json())
+      .then((d) => {
+        const rows: BalitaOption[] = d.rows || [];
+        setBalitaList(rows);
+        if (rows.length > 0) {
+          pilihBalita(rows[0]);
+        }
+      });
+  }, []);
+
+  function hitungUmurBulan(tglLahir: string) {
+    const lahir = new Date(tglLahir);
+    const now = new Date();
+    const diff =
+      (now.getFullYear() - lahir.getFullYear()) * 12 +
+      (now.getMonth() - lahir.getMonth());
+    return Math.max(0, Math.min(60, diff));
+  }
+
+  function pilihBalita(b: BalitaOption) {
+    setForm((prev) => ({
+      ...prev,
+      balita_id: b.id,
+      nama: b.nama_balita,
+      jenis_kelamin: b.jenis_kelamin,
+      umur_bulan: hitungUmurBulan(b.tanggal_lahir),
+    }));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,22 +64,10 @@ export default function SkriningPage() {
       body: JSON.stringify(form),
     });
     const data = await res.json();
-    setHasil(data.hasil);
-
-    // Panggil AI Assistant secara otomatis setelah skrining selesai
-    const aiRes = await fetch("/api/ai-gizi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nama: form.nama,
-        umurBulan: form.umur_bulan,
-        bb: form.berat_badan,
-        tb: form.tinggi_badan,
-        statusGizi: `${data.hasil.status_bb_u}, ${data.hasil.status_tb_u}, ${data.hasil.status_bb_tb}`,
-      }),
-    });
-    const aiData = await aiRes.json();
-    setAiSaran(aiData.rekomendasi);
+    if (res.ok) {
+      setHasil(data.hasil);
+      setSavedMsg("Hasil skrining WHO tersimpan ke Turso dan otomatis memperbarui rekomendasi di Data Pasien.");
+    }
   }
 
   return (
@@ -47,13 +76,40 @@ export default function SkriningPage() {
         Skrining Gizi Otomatis (Standar WHO)
       </h2>
 
+      {savedMsg && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-sm">
+          {savedMsg}
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         className="bg-white p-6 rounded-xl border shadow-sm grid md:grid-cols-2 gap-4"
       >
+        <div className="md:col-span-2">
+          <label className="text-xs font-semibold text-slate-600">
+            Pilih Nama Balita dari Database
+          </label>
+          <select
+            value={form.balita_id}
+            onChange={(e) => {
+              const found = balitaList.find((x) => x.id === e.target.value);
+              if (found) pilihBalita(found);
+            }}
+            className="w-full mt-1 p-2.5 border rounded-lg bg-white text-sm"
+            required
+          >
+            {balitaList.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.nama_balita} — NIK: {b.nik_balita} ({b.posyandu})
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div>
           <label className="text-xs font-semibold text-slate-600">
-            Umur (Bulan)
+            Umur (Bulan - Otomatis dari Tgl Lahir)
           </label>
           <input
             type="number"
@@ -129,7 +185,7 @@ export default function SkriningPage() {
             type="submit"
             className="w-full py-2.5 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700"
           >
-            Hitung Status Gizi & Simpan
+            Hitung Status Gizi &amp; Simpan
           </button>
         </div>
       </form>
@@ -137,7 +193,7 @@ export default function SkriningPage() {
       {hasil && (
         <div className="bg-white p-6 rounded-xl border border-emerald-200 space-y-4">
           <h3 className="font-bold text-lg text-emerald-800">
-            Hasil Klasifikasi Antropometri WHO
+            Hasil Klasifikasi Antropometri WHO ({form.nama})
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <div className="p-3 bg-slate-50 rounded-lg">
@@ -161,17 +217,6 @@ export default function SkriningPage() {
               <p className="font-bold text-slate-800">{hasil.status_imt_u}</p>
             </div>
           </div>
-
-          {aiSaran && (
-            <div className="p-4 bg-teal-50 border border-teal-200 rounded-xl">
-              <p className="font-bold text-teal-900 text-sm mb-1">
-                🤖 Rekomendasi AI Nutrition Assistant:
-              </p>
-              <pre className="whitespace-pre-wrap font-sans text-sm text-teal-800">
-                {aiSaran}
-              </pre>
-            </div>
-          )}
         </div>
       )}
     </div>
