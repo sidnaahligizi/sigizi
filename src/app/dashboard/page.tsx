@@ -49,13 +49,15 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button className="px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg font-medium hover:bg-emerald-700">
+          <button
+            type="button"
+            className="px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg font-medium hover:bg-emerald-700"
+          >
             Export Laporan Excel / PDF
           </button>
         </div>
       </div>
 
-      {/* Kartu Indikator Utama */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {stats.map((s) => (
           <div key={s.label} className={`p-5 rounded-xl border ${s.color}`}>
@@ -67,7 +69,6 @@ export default async function DashboardPage() {
         ))}
       </div>
 
-      {/* Ringkasan Modul Lintas Siklus Hidup */}
       <div className="grid md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-xl border shadow-sm">
           <h3 className="font-bold text-slate-800 mb-2">
