@@ -38,24 +38,22 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <main className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold text-slate-800">
-            Dashboard Program Gizi & Capaian SPM
+            Dashboard Program Gizi dan Capaian SPM
           </h2>
           <p className="text-sm text-slate-500">
-            Data real-time terintegrasi dari seluruh Posyandu & Puskesmas
+            Data real-time terintegrasi dari seluruh Posyandu dan Puskesmas
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg font-medium hover:bg-emerald-700"
-          >
-            Export Laporan Excel / PDF
-          </button>
-        </div>
+        <button
+          type="button"
+          className="px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg font-medium hover:bg-emerald-700"
+        >
+          Export Laporan Excel / PDF
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -100,23 +98,20 @@ export default async function DashboardPage() {
           </h3>
           <div className="grid grid-cols-3 gap-3 mt-4 text-center">
             <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200">
-              <span className="text-2xl">🟢</span>
               <p className="font-bold text-emerald-800 mt-1">Zona Aman</p>
-              <p className="text-xs text-emerald-600">Prevalensi < 5%</p>
+              <p className="text-xs text-emerald-600">Prevalensi di bawah 5%</p>
             </div>
             <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">
-              <span className="text-2xl">🟡</span>
               <p className="font-bold text-amber-800 mt-1">Zona Risiko</p>
               <p className="text-xs text-amber-600">Prevalensi 5% - 14%</p>
             </div>
             <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-              <span className="text-2xl">🔴</span>
               <p className="font-bold text-red-800 mt-1">Zona Prioritas</p>
-              <p className="text-xs text-red-600">Prevalensi ≥ 15%</p>
+              <p className="text-xs text-red-600">Prevalensi 15% ke atas</p>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
